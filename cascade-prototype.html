@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascade · clickable prototype for RISE Brewing Co.</title>
+<style>
+:root{
+  --cream:#F7F0E3; --cream-2:#EFE4D0; --paper:#FFFBF3; --sand:#E6D6BC; --line:#CDB89B;
+  --brown:#3E2615; --brown-2:#6B4630; --muted:#76563F; --brown-3:#9A7B63;
+  --teal:#1F7A72; --teal-2:#175F59; --teal-soft:#D5E8E4;
+  --amber:#C98A2B; --amber-soft:#F3E2BF;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cream);color:var(--brown);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+h1,h2,h3,h4,p,ul,fieldset{margin:0;padding:0}
+ul{list-style:none}
+
+/* ---------- banner, header, tabs ---------- */
+.banner{background:var(--brown);color:#F7EBD6;text-align:center;font-size:13px;padding:9px 16px;border-bottom:3px solid var(--amber)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 28px;padding:14px 24px 8px;max-width:1280px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:34px;height:30px}
+.brand h1{font:700 24px/1 Georgia,"Times New Roman",serif;letter-spacing:.01em}
+.brand p{font-size:12px;line-height:1.35;color:var(--muted);margin-top:3px;max-width:380px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{display:flex;align-items:center;gap:7px;padding:7px 12px;font-size:13px;border:1.5px solid var(--brown);border-radius:999px;background:transparent;font-weight:600}
+.tabs button .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--sand);font-size:12px}
+.tabs button.later{border-style:dashed}
+.tabs button[aria-current="true"]{background:var(--brown);color:var(--cream)}
+.tabs button[aria-current="true"] .n{background:var(--teal);color:#fff}
+.tabs button:hover:not([aria-current="true"]){background:var(--cream-2)}
+
+/* ---------- stepper ---------- */
+.stepper{position:sticky;top:0;z-index:20;background:var(--cream);border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line)}
+.stepper-in{max-width:1280px;margin:0 auto;padding:8px 24px;display:flex;align-items:center;gap:16px}
+.navbtn{padding:8px 16px;border-radius:10px;border:1.5px solid var(--brown);background:var(--paper);font-weight:600;min-width:128px}
+.navbtn.primary{background:var(--teal);border-color:var(--teal-2);color:#fff}
+.navbtn:disabled{opacity:.4;cursor:not-allowed}
+.stepmid{flex:1;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;text-align:center}
+.dots{display:flex;gap:6px}
+.dots button{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--brown);background:transparent;padding:0}
+.dots button[aria-current="true"]{background:var(--teal);border-color:var(--teal-2)}
+.dots button.done{background:var(--sand)}
+.steplabel{font-weight:600}
+.keyhint{font-size:12px;color:var(--muted)}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;max-width:1280px;margin:0 auto;padding:24px}
+.stage{min-height:700px;border:1.5px dashed var(--line);border-radius:18px;padding:20px;display:flex;align-items:center;justify-content:center;
+  background-color:var(--cream);background-image:radial-gradient(#DCCBAE 1px,transparent 1px);background-size:18px 18px}
+.stage.desk{align-items:flex-start}
+.panel{align-self:start;position:sticky;top:76px;background:var(--paper);border:1.5px solid var(--line);border-radius:16px;padding:20px 22px 12px}
+.panel h2{font:700 20px/1.2 Georgia,"Times New Roman",serif;padding-bottom:10px;border-bottom:3px solid var(--teal);display:inline-block;margin-bottom:14px}
+.where{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-2)}
+.panel h3{font-size:17px;margin:2px 0 4px}
+.who{font-size:12.5px;color:var(--muted);margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+.panel li{position:relative;padding-left:20px;margin-bottom:12px}
+.panel li::before{content:"";position:absolute;left:2px;top:.5em;width:8px;height:8px;background:var(--teal);border-radius:2px}
+@media (max-width:980px){
+  .layout{grid-template-columns:1fr}
+  .panel{position:static}
+  .navbtn{min-width:0}
+  .keyhint{display:none}
+}
+
+/* ---------- animation ---------- */
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes toastIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(31,122,114,.5)}50%{box-shadow:0 0 0 7px rgba(31,122,114,0)}}
+.pop{animation:pop .35s both;animation-delay:calc(var(--i,0) * .65s)}
+.no-anim *{animation:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- phone ---------- */
+.phone{position:relative;width:330px;height:660px;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--paper);border:10px solid #2B1C12;border-radius:46px;box-shadow:0 18px 40px rgba(62,38,21,.25)}
+.notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:104px;height:20px;background:#2B1C12;border-radius:0 0 14px 14px;z-index:6}
+.status{flex:none;height:34px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px 5px;font-size:11px;font-weight:700;position:relative;z-index:5}
+.phone.dark{background:#4A3526}
+.status.dark{color:#F1E4CC}
+.batt{width:20px;height:9px;border:1.5px solid currentColor;border-radius:3px;position:relative}
+.batt::after{content:"";position:absolute;inset:1px 5px 1px 1px;background:currentColor;border-radius:1px}
+.appbar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px 10px;border-bottom:1.5px solid var(--line);background:var(--cream)}
+.appbar b{display:block;font-size:14px}
+.appbar small{display:block;font-size:11px;color:var(--muted);line-height:1.2}
+.avatar{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;font-weight:700;flex:none}
+.phone-body{flex:1;min-height:0;overflow-y:auto;padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.composer{flex:none;margin:0 12px 12px;padding:8px 8px 8px 14px;border:1.5px solid var(--line);border-radius:999px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px;background:#fff}
+.composer i{font-style:normal;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--sand);color:var(--brown)}
+
+.msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.4}
+.msg .by{display:block;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;opacity:.7;margin-bottom:2px}
+.msg.bot{align-self:flex-start;background:var(--cream-2);border:1.5px solid var(--line);border-bottom-left-radius:4px}
+.msg.me{align-self:flex-end;background:var(--teal);color:#fff;border-bottom-right-radius:4px}
+
+.card{background:#fff;border:1.5px solid var(--brown);border-radius:12px;padding:12px}
+.cardh{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-2);margin-bottom:8px}
+.ph-img{display:flex;align-items:center;justify-content:center;gap:10px;height:76px;margin-bottom:10px;border:1.5px dashed var(--brown-3);border-radius:8px;background:var(--cream);font-size:11px;color:var(--muted)}
+.ph-img.small{height:56px}
+.prod{display:flex;gap:12px;align-items:center}
+.prodimg{width:78px;height:112px;object-fit:cover;border-radius:8px;flex:none;background:#3a2a1e}
+.was{margin-top:4px;font-size:14px}
+.was s,.strike{color:var(--muted);font-weight:400;margin-right:2px}
+.sale{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:#B8432F;color:#fff;font-size:10px;font-weight:700;letter-spacing:.03em;vertical-align:2px}
+.prod .priceline{margin-top:2px}
+.prodimg.sm{width:52px;height:74px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--brown)}
+.seg.slim button{padding-top:5px;padding-bottom:5px;font-size:12.5px}
+.chips.freq{margin:0 0 6px;gap:5px;flex-wrap:nowrap;justify-content:center}
+.chips.freq button{font-size:11.5px;padding:4px 9px}
+.row .per{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+.buymini .pair{display:flex;gap:8px;margin-top:10px}
+.buymini .pair .btn{flex:1;padding-left:6px;padding-right:6px}
+.card .row span:last-child{white-space:nowrap}
+.ptitle{display:block;font-size:15px;line-height:1.25}
+.priceline{margin-top:6px;font-size:13px}
+.priceline b{color:var(--teal-2);white-space:nowrap}
+.fine{margin-top:6px;font-size:12px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--cream-2);font-size:13px}
+.row b{white-space:nowrap}
+.row.total{font-weight:700;border-bottom:0;border-top:1.5px solid var(--brown);margin-top:2px;padding-top:7px}
+.terms{margin:10px 0 12px;padding:9px 10px;border-radius:8px;background:var(--cream);font-size:12.5px}
+.terms li{position:relative;padding-left:18px;margin:2px 0}
+.terms li::before{content:"✓";position:absolute;left:0;color:var(--teal-2);font-weight:700}
+
+.btn{display:block;width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid var(--brown);background:transparent;font-weight:600;text-align:center}
+.btn.primary{background:var(--teal);border-color:var(--teal-2);color:#fff}
+.btn.primary:hover{background:var(--teal-2)}
+.btn.secondary:hover{background:var(--cream-2)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.actions{display:flex;flex-direction:column;gap:8px}
+.linkbtn{align-self:center;background:none;border:0;padding:4px 8px;font-size:12.5px;text-decoration:underline;color:var(--teal-2)}
+.stack{display:flex;flex-direction:column;gap:8px}
+
+fieldset{border:0;min-width:0}
+legend{padding:0;font-weight:700;font-size:13px;margin-bottom:6px}
+.stars{display:flex;align-items:center;gap:2px}
+.stars button{background:none;border:0;padding:0 2px;font-size:30px;line-height:1;color:#D8C7AA}
+.stars button.on{color:var(--amber)}
+.stars span{margin-left:8px;font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button,.seg button{padding:7px 11px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-size:13px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;border-radius:10px;padding:8px 6px}
+.seg button small{display:block;font-size:11px;font-weight:400;opacity:.8;margin-top:1px}
+.chips button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal);font-weight:700;color:var(--teal-2)}
+.trial{padding:12px;border-radius:12px;background:var(--cream-2);border:1.5px dashed var(--brown-3)}
+.trial small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--teal-2)}
+.trial b{font:700 19px/1.2 Georgia,"Times New Roman",serif}
+.anno{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1.5px dashed var(--teal);border-radius:10px;background:var(--teal-soft);font-size:12px;color:var(--teal-2)}
+.anno span{flex:none;padding:1px 6px;border-radius:4px;background:var(--teal);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em}
+
+/* camera screen */
+.cam{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:16px;
+  background:linear-gradient(#4A3526,#2B1D14);overflow:hidden}
+.cam-pill{padding:5px 12px;border-radius:999px;background:rgba(247,240,227,.16);color:#F7F0E3;font-size:12px;font-weight:600;margin-bottom:6px}
+.cam-cap{font-size:11.5px;color:#D9C8AE;margin-bottom:12px}
+.handle{width:34px;height:64px;margin:0 auto -2px;background:#7A5238;border-radius:10px 10px 0 0;border:2px solid #1d120b}
+.label{width:208px;background:var(--cream);border-radius:10px;padding:12px 12px 14px;text-align:center;border:2px solid #1d120b}
+.label .kicker{display:block;font-size:11px;font-weight:700;letter-spacing:.2em;color:var(--teal-2)}
+.label b{display:block;font:700 18px/1.2 Georgia,"Times New Roman",serif;margin:4px 0 10px}
+.qrbox{position:relative;width:132px;height:132px;margin:0 auto;padding:7px;background:#fff}
+.qrbox svg{display:block;width:100%;height:100%}
+.br{position:absolute;width:18px;height:18px;border:3px solid var(--teal)}
+.br.tl{top:-4px;left:-4px;border-right:0;border-bottom:0}
+.br.tr{top:-4px;right:-4px;border-left:0;border-bottom:0}
+.br.bl{bottom:-4px;left:-4px;border-right:0;border-top:0}
+.br.rr{bottom:-4px;right:-4px;border-left:0;border-top:0}
+.toast{position:absolute;left:12px;right:12px;bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;
+  padding:13px 14px;border-radius:12px;background:var(--paper);color:var(--brown);border:2px solid var(--teal);font-weight:600;font-size:13.5px;
+  animation:toastIn .45s .8s both,pulse 1.8s 1.4s infinite}
+.toast b{color:var(--teal-2);font-size:18px}
+.homebtns{position:absolute;left:0;right:0;bottom:78px;display:flex;flex-direction:column;align-items:center;gap:7px;animation:toastIn .45s 1.1s both}
+.homebtns .ratebtn{position:static;animation:none;margin:0}
+.ratebtn{position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:84px;padding:6px 14px;border-radius:999px;border:1.5px solid rgba(247,240,227,.6);background:rgba(43,28,18,.55);color:#F7F0E3;font-size:12.5px;font-weight:600;white-space:nowrap;animation:toastIn .45s 1.1s both}
+.oneline{width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:13px;color:var(--brown)}
+.oneline small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+
+/* overlays inside the phone */
+.sheet-wrap{position:absolute;inset:0;z-index:8;background:rgba(43,28,18,.45);display:flex;align-items:flex-end}
+.sheet{width:100%;background:var(--paper);border-radius:22px 22px 0 0;padding:20px 18px 22px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center}
+.sheet .check{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--teal);color:#fff;font-size:20px;font-weight:700}
+.sheet b{font-size:16px}
+.sheet p{font-size:13px;color:var(--muted)}
+.sheet .btn{margin-top:6px}
+.notetoast{position:absolute;left:14px;right:14px;bottom:72px;z-index:7;padding:10px 12px;border-radius:10px;background:var(--brown);color:var(--cream);font-size:12.5px;text-align:center}
+
+.sysnote{align-self:center;padding:4px 10px;border-radius:999px;background:var(--cream-2);color:var(--muted);font-size:11.5px;text-align:center}
+
+/* ---------- desktop dashboard ---------- */
+.browser{width:100%;max-width:880px;border:1.5px solid var(--brown);border-radius:12px;overflow:hidden;background:var(--paper);box-shadow:0 18px 40px rgba(62,38,21,.18)}
+.bbar{display:flex;align-items:center;gap:7px;padding:10px 12px;background:var(--sand);border-bottom:1.5px solid var(--line)}
+.bbar .d{width:11px;height:11px;border-radius:50%;background:var(--brown-3)}
+.bbar .url{flex:1;margin-left:10px;padding:4px 12px;border-radius:999px;background:var(--paper);font-size:12px;color:var(--muted)}
+.bbody{padding:18px 24px 22px;display:flex;flex-direction:column;gap:13px}
+.dash-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px 16px}
+.dash-head h3{font:700 20px/1.2 Georgia,"Times New Roman",serif}
+.dash-head p{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pill{padding:4px 10px;border-radius:999px;border:1.5px dashed var(--brown-3);font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap}
+.track{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.track div{flex:1;height:8px;border-radius:99px;background:var(--cream-2);border:1px solid var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--teal)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.stat .lbl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--teal-2);margin-bottom:10px;min-height:2.9em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair b{display:block;font:700 28px/1 Georgia,"Times New Roman",serif}
+.pair span{display:block;font-size:12px;color:var(--muted);margin:3px 0 6px;min-height:2.4em;line-height:1.25}
+.meter{height:8px;border-radius:99px;background:var(--cream-2);overflow:hidden}
+.meter div{height:100%}
+.pair .a b{color:var(--teal-2)}
+.pair .a .meter div{background:var(--teal)}
+.pair .b .meter div{background:var(--brown-3)}
+.stat .fine{margin-top:10px;font-size:12px}
+.note{border:1.5px dashed var(--brown-3);border-radius:10px;padding:10px 14px;background:var(--cream);font-size:13px}
+.note b{margin-right:4px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1.5px solid var(--brown)}
+td{padding:11px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.fl{font-weight:700}
+tr.go{cursor:pointer}
+tr.go:hover{background:var(--amber-soft)}
+.tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1.5px solid;text-align:left;background:transparent}
+.tag.review{background:var(--teal-soft);border-color:var(--teal);color:var(--teal-2)}
+.tag.test{background:var(--amber-soft);border-color:var(--amber);color:#6B4710}
+.tag.risk{background:#F3DAD5;border-color:#B5483B;color:#8A2F25}
+.tag.drop{background:#EADCCB;border-color:var(--brown-3);color:var(--brown)}
+.callout{border-left:5px solid var(--amber);background:var(--amber-soft);padding:12px 16px;border-radius:0 10px 10px 0;font-weight:700;font-size:14.5px}
+.hint{font-size:12px;color:var(--muted)}
+.crumb{align-self:flex-start;background:none;border:0;padding:2px 0;color:var(--teal-2);font-weight:600;text-decoration:underline}
+.sect{border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
+.sect h4{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-2);margin-bottom:8px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.facts div{padding:10px 12px;border-radius:10px;background:var(--cream);border:1px solid var(--line)}
+.facts small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.facts span{display:block;font-weight:700;margin-top:2px}
+.sect ul li{position:relative;padding-left:18px;margin:6px 0}
+.sect ul li::before{content:"";position:absolute;left:3px;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--amber)}
+.check-row{display:flex;gap:10px;align-items:flex-start}
+.box{flex:none;width:18px;height:18px;margin-top:2px;border:2px solid var(--brown);border-radius:4px;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--teal-2)}
+.box.on{background:var(--teal-soft);border-color:var(--teal)}
+[contenteditable="true"]{outline:2px dashed var(--teal);outline-offset:3px;border-radius:4px;background:#FBFFFE}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.hbar{display:grid;grid-template-columns:150px 1fr 32px;gap:8px;align-items:center;font-size:12.5px;margin:7px 0}
+.hbar .meter div{background:var(--brown-3)}
+.hbar b{text-align:right}
+.sect .hint{margin-top:8px}
+.meta{display:grid;gap:8px;margin:2px 0 10px}
+.meta div{background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.4}
+.meta b{display:block;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:1px}
+.alert{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.alert:last-child{border-bottom:0}
+.alert .tag{flex:none;font-size:10.5px;padding:2px 8px;letter-spacing:.03em}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.row-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row-actions .btn{width:auto;padding:10px 20px}
+.status-ok{padding:10px 14px;border-radius:10px;background:var(--teal-soft);border:1.5px solid var(--teal);color:var(--teal-2);font-weight:600;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="banner" role="note">Concept prototype for a JPMorgan case study. Not affiliated with RISE Brewing Co. All data is illustrative.</div>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 28 24" aria-hidden="true"><rect x="0" y="0" width="28" height="6" rx="3" fill="#1F7A72"/><rect x="5" y="9" width="20" height="6" rx="3" fill="#3E2615"/><rect x="10" y="18" width="12" height="6" rx="3" fill="#1F7A72" opacity=".6"/></svg>
+    <div>
+      <h1>Cascade</h1>
+      <p>Turn a free office pour into a paid order at home, and hear what drinkers think of today's pour and anything RISE trials next.</p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Flows"></nav>
+</header>
+
+<div class="stepper">
+  <div class="stepper-in">
+    <button class="navbtn" id="back" type="button">← Back</button>
+    <div class="stepmid">
+      <div class="dots" id="dots"></div>
+      <span class="steplabel" id="steplabel"></span>
+      <span class="keyhint">Tip: use the ← → arrow keys</span>
+    </div>
+    <button class="navbtn primary" id="next" type="button">Next →</button>
+  </div>
+</div>
+
+<main class="layout">
+  <section class="stage" id="stage" aria-label="Prototype screen"></section>
+  <aside class="panel" aria-live="polite">
+    <h2>Design decisions</h2>
+    <div id="panel"></div>
+  </aside>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- helpers ---------- */
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+
+  // Deterministic decorative "QR code" (not a real, scannable code).
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function qr() {
+    var N = 25, rnd = mulberry32(20261127), g = [], x, y, i, j;
+    for (y = 0; y < N; y++) { g[y] = []; for (x = 0; x < N; x++) g[y][x] = rnd() < 0.48; }
+    function finder(fx, fy) {
+      for (i = -1; i <= 7; i++) for (j = -1; j <= 7; j++) {
+        var X = fx + i, Y = fy + j;
+        if (X < 0 || Y < 0 || X >= N || Y >= N) continue;
+        var edge = i === -1 || j === -1 || i === 7 || j === 7;
+        var ring = i === 0 || j === 0 || i === 6 || j === 6;
+        var core = i >= 2 && i <= 4 && j >= 2 && j <= 4;
+        g[Y][X] = edge ? false : (ring || core);
+      }
+    }
+    finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
+    var r = '';
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) if (g[y][x]) r += '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>';
+    return '<svg viewBox="0 0 ' + N + ' ' + N + '" role="img" aria-label="Decorative QR code" shape-rendering="crispEdges"><g fill="#2A1A10">' + r + '</g></svg>';
+  }
+
+  var CANPHOTO = 'data:image/jpeg;base64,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';
+  var VANPHOTO = 'data:image/jpeg;base64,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';
+  var PROD = { black: { name: 'Black Cold Brew', img: 'black' }, vanilla: { name: 'Vanilla Oat Milk Latte', img: 'vanilla' } };
+  var FREQ = { w2: 'every 2 weeks', m1: 'every month', m2: 'every 2 months' };
+  function money(x) { return (Math.round(x * 100) / 100).toFixed(2); }
+  var CAN = '<svg viewBox="0 0 40 56" width="30" height="42" aria-hidden="true"><rect x="6" y="6" width="28" height="46" rx="5" fill="#F7F0E3" stroke="#3E2615" stroke-width="2"/><ellipse cx="20" cy="6" rx="14" ry="3" fill="#E6D6BC" stroke="#3E2615" stroke-width="2"/><rect x="11" y="20" width="18" height="16" rx="2" fill="none" stroke="#3E2615" stroke-width="1.5" stroke-dasharray="3 2"/></svg>';
+
+  /* ---------- state ---------- */
+  var TASTE = {
+    flat:   { line: 'Tasted a bit flat today.',  q: 'What felt flat about it?',          a: 'Hardly any foam, and not as smooth as usual.' },
+    just:   { line: 'Really smooth today.',       q: 'What did you like most about it?',  a: 'The foam, and it isn\'t bitter at all.' },
+    bitter: { line: 'Too bitter for me today.',   q: 'Where did you notice the bitterness?', a: 'Mostly the aftertaste, it lingers.' },
+    weak:   { line: 'Tasted a bit weak today.',   q: 'What felt weak about it?',          a: 'Watery, not much coffee taste.' }
+  };
+  function taste() { return TASTE[ui.sweet] || TASTE.flat; }
+  var ui = { product: 'black', plan: 'once', freq: 'm1', rating: 3, sweet: 'flat', buy: 'maybe', packs: 1, edits: {} };  // choices that persist while stepping around
+  var tmp = {};                                                                  // transient, cleared on every navigation
+  var cur = { f: 0, s: 0 };
+  var noteTimer = null;
+
+  var NOTES = {
+    sub: 'Subscribe and save is a secondary path, not built in this prototype.',
+    later: 'Not now: no reservation made.',
+    skip: 'Skipping a month is a secondary path, not built in this prototype.',
+    human: 'Hand-off to a person, with the whole conversation attached, is not built in this prototype.'
+  };
+
+  /* ---------- phone building blocks ---------- */
+  function phone(inner, overlay, dark) {
+    return '<div class="phone' + (dark ? ' dark' : '') + '"><div class="notch"></div>' +
+      '<div class="status' + (dark ? ' dark' : '') + '"><span>9:41</span><span class="batt" aria-hidden="true"></span></div>' +
+      inner + (overlay || '') + '</div>';
+  }
+  function appbar(sub) {
+    return '<div class="appbar"><span class="avatar" aria-hidden="true">C</span><div><b>Cascade</b><small>' + esc(sub) + '</small></div></div>';
+  }
+  function composer(ph) { return '<div class="composer" aria-hidden="true"><span>' + esc(ph) + '</span><i>↑</i></div>'; }
+  var COMPOSER = composer('Message Cascade…');
+  function noteToast() { return tmp.note ? '<div class="notetoast" role="status">' + esc(tmp.note) + '</div>' : ''; }
+  function sheet(title, text, btn) {
+    return '<div class="sheet-wrap"><div class="sheet" role="dialog" aria-label="' + esc(title) + '"><span class="check" aria-hidden="true">✓</span><b>' + esc(title) + '</b><p>' + esc(text) + '</p>' + btn + '</div></div>';
+  }
+  function editable(key, dflt) {
+    var v = ui.edits[key] !== undefined ? ui.edits[key] : dflt;
+    return 'data-edit="' + key + '"' + (tmp.editing ? ' contenteditable="true"' : '') + '>' + esc(v);
+  }
+
+  /* ---------- FLOW 1 ---------- */
+  function f1s1() {
+    return phone(
+      '<div class="cam">' +
+        '<div class="cam-pill">✓ Recognised: Today’s Pour</div>' +
+        '<div class="cam-cap">Office pantry · no app needed</div>' +
+        '<div class="handle" aria-hidden="true"></div>' +
+        '<div class="label"><span class="kicker">TODAY’S POUR</span><b>Original Black Nitro Cold Brew</b>' +
+          '<div class="qrbox"><span class="br tl"></span><span class="br tr"></span><span class="br bl"></span><span class="br rr"></span>' + qr() + '</div></div>' +
+        '<div class="homebtns">' +
+          '<button class="ratebtn" type="button" data-act="goto" data-val="0-3">Explore our other drinks</button>' +
+          '<button class="ratebtn" type="button" data-act="goflow" data-val="1">★ Rate today\'s pour</button>' +
+        '</div>' +
+        '<button class="toast" type="button" data-act="advance" data-val=""><span>Like this one? Have it at home this weekend</span><b aria-hidden="true">→</b></button>' +
+      '</div>', '', true);
+  }
+
+  function f1s2() {
+    return phone(
+      appbar('Answers only from RISE’s approved facts') +
+      '<div class="phone-body">' +
+        '<div class="msg bot pop" style="--i:0"><span class="by">Cascade</span>You\'re drinking Original Black Nitro Cold Brew from your office tap. At home, it comes as our Black Cold Brew in cans (not nitro).</div>' +
+        '<div class="card pop" style="--i:1">' +
+          '<div class="prod">' +
+            '<img class="prodimg" src="' + CANPHOTO + '" alt="RISE Original Black Cold Brew can, 11 fl oz">' +
+            '<div><b class="ptitle">Black Cold Brew · 12 × 11 oz cans</b>' +
+            '<div class="was"><s>$32.99</s> <b>$22.99</b> <span class="sale">Sale</span></div>' +
+            '<div class="priceline">+ $7.99 delivery = <b>$30.98 delivered</b></div>' +
+            '<div class="fine">Free delivery on orders over $40</div></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="actions pop" style="--i:2">' +
+          '<button class="btn primary" type="button" data-act="buyprod" data-val="black">Buy this for home · $30.98</button>' +
+          '<button class="btn secondary" type="button" data-act="buyprod" data-val="black">Ask Cascade a question</button>' +
+          '<button class="linkbtn" type="button" data-act="subprod" data-val="black">Subscribe and save 10%</button>' +
+        '</div>' +
+      '</div>' + COMPOSER, noteToast());
+  }
+
+  function f1s3() {
+    var P = PROD[ui.product] || PROD.black, n = ui.packs === 2 ? 2 : 1, subs = ui.plan === 'sub';
+    var list = 22.99 * n, was = 32.99 * n, off = subs ? list * 0.10 : 0, goods = list - off;
+    var del = goods >= 40 ? 0 : 7.99, total = goods + del, every = subs ? ' ' + FREQ[ui.freq] : '';
+    var overlay = tmp.paid ? sheet(subs ? 'Subscription started' : 'Order placed',
+      '$' + money(total) + every + ' · prototype only, no payment taken.',
+      '<button class="btn secondary" type="button" data-act="close" data-val="">Close</button>') : '';
+    var freq = subs ? '<div class="chips freq" role="group" aria-label="How often">' +
+      [['w2', '2 weeks'], ['m1', 'Monthly'], ['m2', '2 months']].map(function (f) {
+        return '<button type="button" data-act="freq" data-val="' + f[0] + '" aria-pressed="' + (ui.freq === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' : '';
+    return phone(
+      appbar('Answers only from RISE’s approved facts') +
+      '<div class="phone-body">' +
+        '<div class="msg me pop" style="--i:0"><span class="by">You</span>How many packs for two of us, weekends only?</div>' +
+        '<div class="msg bot pop" style="--i:1"><span class="by">Cascade</span>4 cans a weekend, so one 12-pack lasts 3 weekends. Two packs ship free.</div>' +
+        '<div class="card pop" style="--i:2">' +
+          '<div class="cardh">Order summary</div>' +
+          '<div class="seg slim" role="group" aria-label="One-time or subscribe" style="margin-bottom:6px">' +
+            '<button type="button" data-act="plan" data-val="once" aria-pressed="' + (!subs) + '">One-time</button>' +
+            '<button type="button" data-act="plan" data-val="sub" aria-pressed="' + subs + '">Subscribe −10%</button>' +
+          '</div>' + freq +
+          '<div class="seg" role="group" aria-label="Number of packs" style="margin-bottom:8px">' +
+            '<button type="button" data-act="packs" data-val="1" aria-pressed="' + (n === 1) + '">1 pack<small>+ $7.99 delivery</small></button>' +
+            '<button type="button" data-act="packs" data-val="2" aria-pressed="' + (n === 2) + '">2 packs<small>free delivery</small></button>' +
+          '</div>' +
+          '<div class="row"><span>' + (n === 2 ? '2 × ' : '') + P.name + ' <span style="white-space:nowrap">12-pack</span></span><span><s class="strike">$' + money(was) + '</s> $' + money(list) + '</span></div>' +
+          (subs ? '<div class="row"><span>Subscribe &amp; save 10%</span><span>−$' + money(off) + '</span></div>' : '') +
+          '<div class="row"><span>Delivery</span><span>' + (del ? '$7.99' : 'Free') + '</span></div>' +
+          '<div class="row total"><span>Total' + (subs ? '<small class="per">' + FREQ[ui.freq] + '</small>' : '') + '</span><span>$' + money(total) + '</span></div>' +
+          '<button class="btn primary" type="button" style="margin-top:10px" data-act="pay" data-val="">' + (subs ? 'Subscribe · $' + money(total) + every : 'Pay $' + money(total)) + '</button>' +
+        '</div>' +
+        '<div class="sysnote pop" style="--i:3">Checkout runs on RISE’s existing Shopify store</div>' +
+      '</div>' + COMPOSER, overlay);
+  }
+
+  function f1s4() {
+    var range = ['Classic Oat Milk Latte', 'Vanilla Oat Milk Latte', 'Oat Milk Mocha', 'Organic Oat Milk']
+      .map(function (n) { return '<span class="tag">' + n + '</span>'; }).join('');
+    return phone(
+      appbar('Answers only from RISE’s approved facts') +
+      '<div class="phone-body">' +
+        '<div class="msg bot pop" style="--i:0"><span class="by">Cascade</span>Besides Original Black, here\'s what RISE makes. Everything is organic, and the lattes are dairy-free.<div class="tags">' + range + '</div></div>' +
+        '<div class="msg me pop" style="--i:1"><span class="by">You</span>Can you give me an ingredient breakdown for the vanilla oat milk latte?</div>' +
+        '<div class="msg bot pop" style="--i:2"><span class="by">Cascade</span>From the label: water, organic oats, organic coffee, organic sunflower oil, organic natural flavors, organic vanilla extract, sea salt, and potassium carbonate to keep it fresh. USDA Organic, dairy-free and vegan. Interested?</div>' +
+        '<div class="card pop buymini" style="--i:3">' +
+          '<div class="prod">' +
+            '<img class="prodimg sm" src="' + VANPHOTO + '" alt="RISE Vanilla Oat Milk Latte can, 11 fl oz">' +
+            '<div><b class="ptitle">Vanilla Oat Milk Latte · 12 × 11 oz cans</b>' +
+            '<div class="was"><s>$32.99</s> <b>$22.99</b> <span class="sale">Sale</span></div>' +
+            '<div class="fine">+ $7.99 delivery · 2 packs ship free</div></div>' +
+          '</div>' +
+          '<div class="pair">' +
+            '<button class="btn primary" type="button" data-act="buyprod" data-val="vanilla">Buy · $30.98</button>' +
+            '<button class="btn secondary" type="button" data-act="subprod" data-val="vanilla">Subscribe · save 10%</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' + COMPOSER);
+  }
+
+  /* ---------- FLOW 2 ---------- */
+  function f2s1() {
+    var stars = '';
+    for (var n = 1; n <= 5; n++) {
+      stars += '<button type="button" class="' + (n <= ui.rating ? 'on' : '') + '" data-act="rate" data-val="' + n + '" aria-label="' + n + (n === 1 ? ' star' : ' stars') + '" aria-pressed="' + (n === ui.rating) + '">★</button>';
+    }
+    var sw = [['bitter', 'Too bitter'], ['just', 'Just right'], ['flat', 'A bit flat'], ['weak', 'Too weak']]
+      .map(function (c) { return '<button type="button" data-act="sweet" data-val="' + c[0] + '" aria-pressed="' + (ui.sweet === c[0]) + '">' + c[1] + '</button>'; }).join('');
+    var buy = [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']]
+      .map(function (c) { return '<button type="button" data-act="buy" data-val="' + c[0] + '" aria-pressed="' + (ui.buy === c[0]) + '">' + c[1] + '</button>'; }).join('');
+    return phone(
+      '<div class="appbar"><span class="avatar" aria-hidden="true">C</span><div><b>Cascade</b><small>Rate today\'s pour · anonymous</small></div></div>' +
+      '<div class="phone-body" style="gap:12px">' +
+        '<div class="trial"><small>TODAY\'S POUR · OFFICE TAP</small><b>Original Black Nitro Cold Brew</b></div>' +
+        '<fieldset><legend>How would you rate it?</legend><div class="stars">' + stars + '<span>' + ui.rating + ' of 5</span></div></fieldset>' +
+        '<fieldset><legend>How was it today?</legend><div class="chips">' + sw + '</div></fieldset>' +
+        '<fieldset><legend>Would you buy this for home?</legend><div class="seg">' + buy + '</div></fieldset>' +
+        '<fieldset><legend>One line, if you like</legend><div class="oneline">' + taste().line + '<small>Optional</small></div></fieldset>' +
+        '<button class="btn primary" type="button" style="margin-top:auto" data-act="advance" data-val="">Send</button>' +
+      '</div>');
+  }
+
+  function f2s2() {
+    var t = taste(), yes = ui.buy === 'yes';
+    return phone(
+      appbar('Today\'s pour feedback') +
+      '<div class="phone-body">' +
+        '<div class="msg me pop" style="--i:0"><span class="by">You</span>' + t.line + '</div>' +
+        '<div class="msg bot pop" style="--i:1"><span class="by">Cascade</span>' + t.q + '</div>' +
+        '<div class="msg me pop" style="--i:2"><span class="by">You</span>' + t.a + '</div>' +
+        '<div class="msg bot pop" style="--i:3"><span class="by">Cascade</span>Thanks, that\'s really useful.' + (yes ? ' You said you\'d buy it for home:' : '') + '</div>' +
+        (yes ?
+          '<div class="card pop buymini" style="--i:4">' +
+            '<div class="prod">' +
+              '<img class="prodimg sm" src="' + CANPHOTO + '" alt="RISE Original Black Cold Brew can, 11 fl oz">' +
+              '<div><b class="ptitle">Black Cold Brew · 12 × 11 oz cans</b>' +
+              '<div class="was"><s>$32.99</s> <b>$22.99</b> <span class="sale">Sale</span></div>' +
+              '<div class="fine">+ $7.99 delivery · 2 packs ship free</div></div>' +
+            '</div>' +
+            '<div class="pair">' +
+              '<button class="btn primary" type="button" data-act="buyprod" data-val="black">Buy · $30.98</button>' +
+              '<button class="btn secondary" type="button" data-act="buyprod" data-val="black">Ask a question</button>' +
+            '</div>' +
+          '</div>' +
+          '<button class="linkbtn pop" style="--i:5;margin-top:auto" type="button" data-act="advance" data-val="">Not now · continue</button>'
+        :
+          '<div class="anno pop" style="--i:4"><span>RULE</span><div>One follow-up at most · open question · never suggests an answer</div></div>' +
+          '<button class="btn secondary pop" style="--i:5;margin-top:auto" type="button" data-act="advance" data-val="">Continue</button>') +
+      '</div>' + COMPOSER);
+  }
+
+  function f2s3() {
+    var overlay = tmp.reserved ? sheet('Reserved', 'Nothing is charged unless it\'s canned and ships. Prototype only.',
+      '<button class="btn secondary" type="button" data-act="close" data-val="">Close</button>') : '';
+    return phone(
+      appbar('Tap Lab · trial flavour') +
+      '<div class="phone-body">' +
+        '<div class="sysnote pop" style="--i:0">Only when RISE chooses to trial a flavour</div>' +
+        '<div class="card pop" style="--i:0">' +
+          '<div class="cardh">A trial on tap · reserve a pack</div>' +
+          '<div class="ph-img small">' + CAN + '<span>new flavour · can not yet designed</span></div>' +
+          '<b class="ptitle">Salted Maple Oat Latte (trial)</b>' +
+          '<div style="margin-top:8px">' +
+            '<div class="row"><span>4 × 11 oz</span><span>$12.99</span></div>' +
+            '<div class="row"><span>Delivery</span><span>$7.99</span></div>' +
+            '<div class="row total"><span>If it ships</span><span>$20.98</span></div>' +
+          '</div>' +
+          '<ul class="terms"><li>Charged only if it\'s canned and ships.</li><li>Cancel any time.</li><li>The canned version may change.</li></ul>' +
+          '<div class="stack">' +
+            '<button class="btn primary" type="button" data-act="reserve" data-val="">Reserve 4 cans</button>' +
+            '<button class="btn secondary" type="button" data-act="note" data-val="later">Not now</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' + COMPOSER, overlay + noteToast());
+  }
+
+  /* ---------- FLOW 3 ---------- */
+  function browser(inner, url) {
+    return '<div class="browser"><div class="bbar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="url">' + (url || 'Cascade · Founders · Pilot dashboard') + '</span></div><div class="bbody">' + inner + '</div></div>';
+  }
+
+  function stat(label, a, b, fine) {
+    return '<div class="card stat"><div class="lbl">' + label + '</div><div class="pair">' +
+      '<div class="a"><b>' + a.v + '</b><span>' + a.l + '</span><div class="meter"><div style="width:' + a.w + '%"></div></div></div>' +
+      '<div class="b"><b>' + b.v + '</b><span>' + b.l + '</span><div class="meter"><div style="width:' + b.w + '%"></div></div></div>' +
+      '</div><p class="fine">' + fine + '</p></div>';
+  }
+
+  function f3s1() {
+    return browser(
+      '<div class="dash-head"><div><h3>Cascade pilot · week 6 of 10 · 30 NYC offices</h3><p>Offices paired by size: 15 with the buying assistant, 15 with a plain QR link to the same checkout.</p></div><span class="pill">All numbers illustrative</span></div>' +
+      '<div class="track"><span>Week 6 of 10</span><div aria-hidden="true"><i style="width:60%"></i></div></div>' +
+      '<div class="cards">' +
+        stat('Paid orders', { v: '126', l: 'Assistant offices', w: 100 }, { v: '81', l: 'Plain-link offices', w: 64 }, 'Assistant vs plain link') +
+        stat('Orders per office per week', { v: '1.4', l: 'Assistant offices', w: 100 }, { v: '0.9', l: 'Plain-link offices', w: 64 }, '<b>+0.5 orders ≈ $3.45 margin</b>') +
+        stat('Answers useful to the brewer', { v: '61%', l: 'AI follow-up', w: 61 }, { v: '44%', l: 'Fixed question', w: 44 }, 'AI vs fixed question · blind review') +
+      '</div>' +
+      '<p class="note"><b>Note:</b>The assistant appears to help, but this alone wouldn\'t pay for the programme; it\'s judged against its own extra cost.</p>' +
+      '<div class="scroll"><table><thead><tr><th>Drink</th><th>Rating</th><th>Would buy</th><th>Reservations at $12.99</th><th>Top theme</th><th>Next step</th></tr></thead><tbody>' +
+        '<tr><td class="fl">Original Black Nitro<br><span class="hint">today\'s pour, all 30 offices</span></td><td>4.2★</td><td>38%</td><td>–</td><td>“a bit flat, hardly any foam” (96), mostly 3 offices</td><td><span class="tag review">Check keg pressure at those 3 offices</span></td></tr>' +
+        '<tr><td class="fl">#3 Salted Maple Oat Latte<br><span class="hint">trial</span></td><td>4.4★</td><td>52%</td><td><b>163</b></td><td>“keep the maple, less sweet aftertaste” (214)</td><td><span class="tag review">Review with production and sales</span></td></tr>' +
+        '<tr class="go" data-act="advance" data-val=""><td class="fl">#2 Half-Caf Oat Vanilla<br><span class="hint">trial</span></td><td>4.1★</td><td>47%</td><td>71</td><td>“vanilla too strong” (117)</td><td><button class="tag test" type="button" data-act="advance" data-val="">Test lighter vanilla vs original →</button></td></tr>' +
+        '<tr><td class="fl">#1 Cardamom Nitro Black<br><span class="hint">trial</span></td><td>3.6★</td><td>31%</td><td>18</td><td>“too bitter” (212)</td><td><span class="tag drop">Drop</span></td></tr>' +
+      '</tbody></table></div>' +
+      '<div class="callout">163 reservations cover 652 cans. Who buys the rest of the batch?</div>' +
+      '<p class="note"><b>Free vs paid:</b> people who went on to buy Original Black rated it 3.9★; people drinking it free rated it 4.3★. Paying drinkers are the harder judges, so their comments show what to fix.</p>' +
+      '<p class="hint">Trials run only when RISE chooses to brew one. Click the Half-Caf row to open its proposed test.</p>');
+  }
+
+  function f3s2() {
+    var sent = !!tmp.sent;
+    var said = [['“perfect for afternoons”', 133], ['“vanilla too strong”', 117], ['“wish it were creamier”', 64], ['“would swap my 3pm coffee”', 52]]
+      .map(function (b) {
+        return '<div class="hbar"><span>' + b[0] + '</span><div class="meter"><div style="width:' + Math.round(b[1] / 2.15) + '%"></div></div><b>' + b[1] + '</b></div>';
+      }).join('');
+    return browser(
+      '<button class="crumb" type="button" data-act="prev" data-val="">← Pilot evidence</button>' +
+      '<div class="dash-head"><div><h3>Proposed test: Half-Caf Oat Vanilla</h3><p>Drafted by Cascade from 1,236 ratings and follow-ups. The product lead decides.</p></div><span class="pill">' + (sent ? 'Sent' : 'Draft') + '</span></div>' +
+      '<div class="split">' +
+        '<div class="sect"><h4>What drinkers said</h4>' + said +
+          '<p class="hint">“Would buy” is 58% among people rating between 2 and 5pm, 38% before noon.</p></div>' +
+        '<div class="sect"><h4>The test</h4><div class="facts">' +
+          '<div><small>Versions</small><span ' + editable('versions', 'Lighter vanilla vs original') + '</span></div>' +
+          '<div><small>Where</small><span ' + editable('where', '4 afternoon-heavy sites') + '</span></div>' +
+          '<div><small>How long</small><span ' + editable('how', '2 weeks') + '</span></div>' +
+        '</div></div>' +
+      '</div>' +
+      '<div class="split">' +
+        '<div class="sect"><h4>What would change our mind</h4><ul>' +
+          '<li ' + editable('mind1', 'If the lighter version doesn’t beat the original on “would buy” among afternoon drinkers, we keep the original or drop the flavour.') + '</li>' +
+          '<li ' + editable('mind2', 'If “vanilla too strong” comments don’t fall with the lighter version, strength wasn’t the problem.') + '</li>' +
+        '</ul></div>' +
+        '<div class="sect"><h4>Before it starts</h4>' +
+          '<div class="check-row"><span class="box' + (sent ? ' on' : '') + '" aria-hidden="true">' + (sent ? '…' : '') + '</span>' +
+            '<div><span ' + editable('prod1', 'Production confirms it can supply two trial kegs.') + '</span>' +
+            (sent ? '<div class="hint">Waiting for production to confirm.</div>' : '') + '</div></div>' +
+          '<div class="check-row" style="margin-top:8px"><span class="box" aria-hidden="true"></span><div><span ' + editable('prod2', 'Organic ingredient check · food safety.') + '</span></div></div>' +
+        '</div>' +
+      '</div>' +
+      (sent ? '<div class="status-ok" role="status">Sent to production (prototype only, nothing was actually sent).</div>' : '') +
+      '<div class="row-actions">' +
+        '<button class="btn primary" type="button" data-act="send" data-val=""' + (sent ? ' disabled' : '') + '>' + (sent ? 'Sent to production ✓' : 'Send to production') + '</button>' +
+        '<button class="btn secondary" type="button" data-act="edit" data-val=""' + (sent ? ' disabled' : '') + '>' + (tmp.editing ? 'Done editing' : 'Edit') + '</button>' +
+      '</div>');
+  }
+
+  /* ---------- ROADMAP (after the pilot) ---------- */
+  function r1() {
+    var al = function (tag, cls, html) {
+      return '<div class="alert"><span class="tag ' + cls + '">' + tag + '</span><span>' + html + '</span></div>';
+    };
+    return browser(
+      '<div class="dash-head"><div><h3>Office accounts · roadmap</h3><p>Illustrative data. Not part of the 90-day pilot.</p></div><span class="pill">Peak days: Tue–Thu</span></div>' +
+      '<div class="split">' +
+        '<div class="sect"><h4>Next week’s keg plan</h4>' +
+          al('AUTO', 'review', 'Midtown law firm · 2 kegs Mon night, 1 Wed · <b>confirmed by office manager in Slack</b>') +
+          al('AUTO', 'review', 'Flatiron coworking floor · 1 keg + trial swap-in Tue') +
+          al('CHECK', 'test', 'Hudson Yards office · holiday week, forecast −40% · suggest skipping Thu delivery') +
+        '</div>' +
+        '<div class="sect"><h4>Account health</h4>' +
+          al('AT RISK', 'risk', 'SoHo studio · pours down 35% over 4 weeks · <b>sent to account manager</b>') +
+          al('GROWING', 'review', 'Midtown law firm · 9 home orders · ask for a second tap?') +
+        '</div>' +
+      '</div>', 'Cascade · Team hub · Office accounts');
+  }
+
+  function r2() {
+    var chips =
+      '<button type="button" data-act="confirm" data-val="" aria-pressed="' + (!!tmp.confirmed) + '">Confirm</button>' +
+      '<button type="button" data-act="note" data-val="skip" aria-pressed="false">Skip this month</button>' +
+      '<button type="button" data-act="note" data-val="human" aria-pressed="false">Talk to a human</button>';
+    return phone(
+      '<div class="appbar"><span class="avatar" aria-hidden="true">C</span><div><b>RISE · Cascade</b><small>Text message</small></div></div>' +
+      '<div class="phone-body">' +
+        '<div class="sysnote pop" style="--i:0">Text message · roadmap</div>' +
+        '<div class="msg me pop" style="--i:1"><span class="by">Subscriber</span>Can I push my delivery a week? Travelling until the 14th</div>' +
+        '<div class="msg bot pop" style="--i:2"><span class="by">Cascade</span>Of course. Here’s your next box:</div>' +
+        '<div class="card pop" style="--i:3">' +
+          '<div class="row"><span>Current</span><span>Ships Dec 9</span></div>' +
+          '<div class="row"><span><b>New</b></span><span><b>Ships Dec 16</b></span></div>' +
+          '<div class="row"><span>Contents</span><span>12 × Classic Oatmilk Latte</span></div>' +
+        '</div>' +
+        '<div class="chips pop" style="--i:4" role="group" aria-label="Reply">' + chips + '</div>' +
+        (tmp.confirmed ? '<div class="msg bot"><span class="by">Cascade</span>Done. Your next box now ships Dec 16.</div>' : '') +
+      '</div>' + composer('Reply by text…'), noteToast());
+  }
+
+  function r3() {
+    var pick = ui.store || 'wf';
+    var chips = [['wf', 'Whole Foods'], ['tg', 'Wegmans'], ['skip', 'Skip']].map(function (c) {
+      return '<button type="button" data-act="store" data-val="' + c[0] + '" aria-pressed="' + (pick === c[0]) + '">' + c[1] + '</button>';
+    }).join('');
+    return phone(
+      appbar('Scanned from a can') +
+      '<div class="phone-body">' +
+        '<div class="msg bot pop" style="--i:0"><span class="by">Cascade</span>You found <b>Salted Maple Oat Latte</b>. Tested on NYC office taps before it reached shelves.</div>' +
+        '<div class="cardh pop" style="--i:1;margin:2px 0 -4px">Where did you get it?</div>' +
+        '<div class="chips pop" style="--i:1" role="group" aria-label="Where did you get it?">' + chips + '</div>' +
+        '<div class="msg bot pop" style="--i:2"><span class="by">Cascade</span>Stores that carry it near <b>Brooklyn, 11211</b>:</div>' +
+        '<div class="card pop" style="--i:3">' +
+          '<div class="row"><span><span class="sdot" style="background:var(--teal)"></span>Whole Foods · Williamsburg</span><b>0.4 mi</b></div>' +
+          '<div class="row"><span><span class="sdot" style="background:var(--amber)"></span>Wegmans · Brooklyn Navy Yard <i style="color:var(--muted)">(2 shoppers couldn’t find it)</i></span><b>1.5 mi</b></div>' +
+        '</div>' +
+      '</div>' + COMPOSER);
+  }
+
+  /* ---------- flows, with the "Design decisions" copy ---------- */
+  var FLOWS = [
+    {
+      tab: 'Buy today’s pour', device: 'phone',
+      who: 'Maya, 29, drinks RISE’s black nitro cold brew from her office tap a few times a week, and her employer pays every time. She has never bought RISE herself, so today RISE doesn’t know she exists.',
+      screens: [
+        { title: 'Scan the tap label', render: f1s1,
+          data: 'Office, tap, drink, time of day',
+          kpi: '% of scans that reach checkout',
+          notes: [
+            'The QR code is tied to the keg on that tap, so there’s no search, typing or menu.',
+            'The offer is a quiet toast that points at the weekend at home. Two smaller buttons let her rate today’s pour (Flow 2) or explore RISE’s other drinks.',
+            'The catch, stated upfront: her employer paid for the tasting, so the pilot counts paid orders, not scans.'
+          ] },
+        { title: 'Chat and product card', render: f1s2,
+          data: 'Product viewed, price shown, purchase or question',
+          kpi: 'First paid orders per office per week (assistant vs plain link)',
+          notes: [
+            'One 12-pack is the main action because the hook is Saturday. Subscribe and save 10% is one tap away, on the same order summary.',
+            'The delivered price ($30.98) is on screen before she taps Buy, with the free-delivery threshold underneath.',
+            'Only the buying assistant is on trial: half the pilot offices get a plain QR link to the same checkout.'
+          ] },
+        { title: 'Question and order summary', render: f1s3,
+          data: 'Question asked, pack chosen, order',
+          kpi: 'Margin per order after delivery and running costs',
+          notes: [
+            'Cascade only answers from RISE’s approved facts. Anything else, like allergy or health questions, goes to a person at RISE.',
+            'It works out the answer from her situation (two people, weekends only) instead of pointing to an FAQ.',
+            'Payment runs on RISE’s existing store, so Cascade adds the conversation, not a new checkout.',
+            'She can switch to Subscribe and save 10%, every 2 weeks, month or 2 months, which RISE already offers. One-time stays the default because she has only tried it at work. (Assumes the 10% applies to today’s sale price; to confirm with RISE.)'
+          ] },
+        { title: 'Explore other drinks', render: f1s4,
+          data: 'Drinks browsed, questions asked, second flavour bought',
+          kpi: 'Orders that include a second flavour · order value',
+          notes: [
+            'She chooses to explore from the tap screen, so it’s never a pop-up.',
+            'Answers come from RISE’s own labels: ingredients, organic and dairy-free claims. Allergy or health questions go to a person.',
+            'This is where RISE’s organic, clean-label story lands, at the moment she’s curious, with the same buy or subscribe options.'
+          ] }
+      ]
+    },
+    {
+      tab: 'Rate today\'s pour', device: 'phone',
+      who: 'Maya, the same day. She taps “Rate today’s pour” on the tap label: ten seconds, no login. It works on whatever is already on the tap, so RISE sends no extra kegs.',
+      screens: [
+        { title: 'Rate today’s pour', render: f2s1,
+          data: 'Rating, how it tasted, would buy, one optional line',
+          kpi: 'Ratings per drink and office · % who’d buy for home',
+          notes: [
+            'Today’s pour first: RISE hears about its core product every week, with no new kegs and no extra work.',
+            'Free coffee gets generous ratings. Comparing ratings from people who then buy with people who only drink it free shows what paying customers really think.',
+            'One optional line gives the AI something to follow up on. Anonymous by default.',
+            'Answer “Yes” to buying for home and, after the follow-up, Cascade offers the same buy options and lets you ask a question.'
+          ] },
+        { title: 'One open follow-up', render: f2s2,
+          data: 'Follow-up answer, linked to a theme',
+          kpi: 'Answers the brewer rates useful: AI follow-up vs fixed question',
+          notes: [
+            'Open, not leading: “What felt flat about it?”, not “Was the foam low?”.',
+            'Tested against a fixed “Could you say a little more?”, with the brewer rating the anonymised answers blind.',
+            'A pattern like “flat, hardly any foam” in a few offices points to the keg or tap, not the recipe, so it goes to the office rep. One follow-up at most.'
+          ] },
+        { title: 'If RISE trials a flavour: reserve a pack', render: f2s3,
+          data: 'Card-backed reservation at a stated price',
+          kpi: 'Reservations per flavour · % that become paid orders',
+          notes: [
+            'Optional: only when RISE chooses to brew a trial, from its own product budget. Cascade doesn’t need trials to work.',
+            'A reservation is stronger evidence than a rating, though people can still cancel.',
+            'Price, delivery, when she’s charged and how to cancel are on the card, not in small print.'
+          ] }
+      ]
+    },
+    {
+      tab: 'Review the evidence', device: 'desktop',
+      who: 'The founders, product lead, production and sales. There’s no data team, and today this lives in spreadsheets.',
+      screens: [
+        { title: 'Pilot evidence', render: f3s1,
+          data: 'Orders by office group; ratings, themes and reservations by drink. No individual is identified.',
+          kpi: 'Paid orders per office per week · flavour decisions made with evidence',
+          notes: [
+            'Every number sits next to its comparison, and the lift is shown in money: +0.5 orders ≈ $3.45 margin per office per week.',
+            'It’s evidence for a meeting, not a production order: 163 reservations is 652 cans at most, so who buys the rest of the batch?',
+            'Today’s pour gets the same treatment as trials, so RISE learns why paying drinkers do or don’t buy its core product.'
+          ] },
+        { title: 'Proposed test', render: f3s2,
+          data: 'Comment themes, ratings by time of day and site',
+          kpi: 'Share of retests that lead to a clear decision',
+          notes: [
+            'The AI drafts, people decide: the product lead approves, and production confirms it can supply the kegs.',
+            'A test, not a verdict: lighter vanilla against the original before committing more money.',
+            'Each proposal states what would change the team’s mind, so a small team doesn’t chase a flavour the data doesn’t support.'
+          ] }
+      ]
+    },
+    {
+      tab: 'Roadmap · later', device: 'phone', later: true,
+      who: 'After a successful pilot, these follow: keg forecasting, subscriber help by text and in-store codes. The same tap code then goes on every RISE tap (restaurants, pro baseball clubhouses, new cities and markets) with no field team needed.',
+      screens: [
+        { title: 'Keg forecasting', render: r1, device: 'desktop',
+          data: 'Pours and orders per site',
+          kpi: 'Empty-tap days · renewals',
+          notes: [
+            'Later, not now: keg forecasting needs months of pour data, which the pilot starts to collect.',
+            'Deliveries follow the hybrid week: NYC offices are busiest Tuesday to Thursday, and the office manager confirms the plan.',
+            'Routine calls are automatic. Anything unusual, like a holiday week, is flagged CHECK for a person.'
+          ] },
+        { title: 'Subscriber help by text', render: r2,
+          data: 'Changes, issue type',
+          kpi: '% of contacts resolved · satisfaction',
+          notes: [
+            'Do the task, don’t just answer: Cascade connects to the subscription app RISE already uses and makes the change after one confirmation.',
+            'Clear limits: small changes are automatic, and anything bigger goes to a person with the whole conversation attached.'
+          ] },
+        { title: 'In-store codes', render: r3,
+          data: 'Retailer (self-reported), location with permission',
+          kpi: 'Scans per 100 cans · “couldn’t find it” reports fixed',
+          notes: [
+            'Retail comes later, on purpose: a code on a can only identifies the product, so this waits until a flavour tested on the taps reaches shelves.',
+            'Honest about stock: the list says “carries”, from distributor records. RISE has no live shelf data, so “couldn’t find it” reports go to the sales rep.'
+          ] }
+      ]
+    }
+  ];
+
+  var SEQ = [];
+  FLOWS.forEach(function (f, fi) { f.screens.forEach(function (s, si) { SEQ.push([fi, si]); }); });
+  function seqIndex() { for (var i = 0; i < SEQ.length; i++) if (SEQ[i][0] === cur.f && SEQ[i][1] === cur.s) return i; return 0; }
+
+  /* ---------- render ---------- */
+  var stage = $('#stage');
+
+  function saveEdits() {
+    var els = stage.querySelectorAll('[data-edit]');
+    for (var i = 0; i < els.length; i++) ui.edits[els[i].getAttribute('data-edit')] = els[i].textContent;
+  }
+
+  function render(opts) {
+    opts = opts || {};
+    saveEdits();
+    var f = FLOWS[cur.f], s = f.screens[cur.s];
+
+    var body = stage.querySelector('.phone-body');
+    var keepTop = (!opts.anim && body) ? body.scrollTop : 0;
+    var a = document.activeElement, focusKey = null;
+    if (a && stage.contains(a) && a.getAttribute('data-act')) focusKey = [a.getAttribute('data-act'), a.getAttribute('data-val')];
+
+    stage.className = 'stage' + ((s.device || f.device) === 'desktop' ? ' desk' : '') + (opts.anim ? '' : ' no-anim');
+    stage.innerHTML = s.render();
+
+    var nb = stage.querySelector('.phone-body');
+    if (nb && keepTop) nb.scrollTop = keepTop;
+    if (focusKey) {
+      var el = stage.querySelector('[data-act="' + focusKey[0] + '"][data-val="' + focusKey[1] + '"]');
+      if (el && !el.disabled) el.focus({ preventScroll: true });
+    }
+
+    // tabs
+    $('#tabs').innerHTML = FLOWS.map(function (fl, i) {
+      return '<button type="button" data-flow="' + i + '"' + (fl.later ? ' class="later"' : '') + (i === cur.f ? ' aria-current="true"' : '') + '><span class="n">' + (i + 1) + '</span>' + esc(fl.tab) + '</button>';
+    }).join('');
+
+    // stepper
+    $('#dots').innerHTML = f.screens.map(function (sc, i) {
+      return '<button type="button" data-screen="' + i + '" aria-label="Screen ' + (i + 1) + ': ' + esc(sc.title) + '"' +
+        (i === cur.s ? ' aria-current="true"' : (i < cur.s ? ' class="done"' : '')) + '></button>';
+    }).join('');
+    $('#steplabel').textContent = 'Flow ' + (cur.f + 1) + ' · Screen ' + (cur.s + 1) + ' of ' + f.screens.length;
+    var idx = seqIndex(), first = cur.s === 0, last = cur.s === f.screens.length - 1;
+    var back = $('#back'), next = $('#next');
+    back.disabled = idx === 0;
+    next.disabled = idx === SEQ.length - 1;
+    back.textContent = (first && cur.f > 0) ? '← Previous flow' : '← Back';
+    next.textContent = (last && cur.f < FLOWS.length - 1) ? 'Next flow →' : 'Next →';
+
+    // panel
+    $('#panel').innerHTML =
+      '<p class="where">Flow ' + (cur.f + 1) + ' · Screen ' + (cur.s + 1) + ' of ' + f.screens.length + '</p>' +
+      '<h3>' + esc(s.title) + '</h3>' +
+      '<p class="who">' + esc(f.who) + '</p>' +
+      '<ul>' + s.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' +
+      '<div class="meta"><div><b>Data captured</b>' + esc(s.data) + '</div><div><b>Success metric</b>' + esc(s.kpi) + '</div></div>';
+  }
+
+  function go(f, s) {
+    clearTimeout(noteTimer);
+    saveEdits();
+    tmp = {};
+    cur = { f: f, s: s };
+    try { history.replaceState(null, '', '#' + (f + 1) + '-' + (s + 1)); } catch (e) { /* sandboxed preview: ignore */ }
+    render({ anim: true });
+  }
+  function step(d) {
+    var i = seqIndex() + d;
+    if (i < 0 || i >= SEQ.length) return;
+    go(SEQ[i][0], SEQ[i][1]);
+  }
+
+  /* ---------- events ---------- */
+  stage.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el || !stage.contains(el) || el.disabled) return;
+    var act = el.getAttribute('data-act'), v = el.getAttribute('data-val');
+    var f = FLOWS[cur.f];
+    switch (act) {
+      case 'advance': if (cur.s < f.screens.length - 1) go(cur.f, cur.s + 1); return;
+      case 'prev':    if (cur.s > 0) go(cur.f, cur.s - 1); return;
+      case 'goflow':  go(+v, 0); return;
+      case 'goto':    go(+v.split('-')[0], +v.split('-')[1]); return;
+      case 'buyprod': ui.product = v; ui.plan = 'once'; go(0, 2); return;
+      case 'subprod': ui.product = v; ui.plan = 'sub'; go(0, 2); return;
+      case 'plan':    ui.plan = v; break;
+      case 'freq':    ui.freq = v; break;
+      case 'rate':    ui.rating = +v; break;
+      case 'sweet':   ui.sweet = v; break;
+      case 'buy':     ui.buy = v; break;
+      case 'packs':   ui.packs = +v; break;
+      case 'pay':     tmp.paid = true; break;
+      case 'reserve': tmp.reserved = true; break;
+      case 'close':   tmp.paid = false; tmp.reserved = false; break;
+      case 'send':    saveEdits(); tmp.sent = true; tmp.editing = false; break;
+      case 'edit':    tmp.editing = !tmp.editing; break;
+      case 'confirm': tmp.confirmed = true; break;
+      case 'store':   ui.store = v; break;
+      case 'note':
+        clearTimeout(noteTimer);
+        tmp.note = NOTES[v];
+        noteTimer = setTimeout(function () { tmp.note = null; render(); }, 2800);
+        break;
+    }
+    render();
+  });
+
+  $('#tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-flow]');
+    if (b) go(+b.getAttribute('data-flow'), 0);
+  });
+  $('#dots').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-screen]');
+    if (b) go(cur.f, +b.getAttribute('data-screen'));
+  });
+  $('#back').addEventListener('click', function () { step(-1); });
+  $('#next').addEventListener('click', function () { step(1); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  });
+
+  /* ---------- start (supports #flow-screen deep links, e.g. #2-3) ---------- */
+  function fromHash() {
+    var m = /^#(\d)-(\d)$/.exec(location.hash || '');
+    if (m && FLOWS[m[1] - 1] && FLOWS[m[1] - 1].screens[m[2] - 1]) return { f: m[1] - 1, s: m[2] - 1 };
+    return null;
+  }
+  window.addEventListener('hashchange', function () {
+    var h = fromHash();
+    if (h && (h.f !== cur.f || h.s !== cur.s)) go(h.f, h.s);
+  });
+  var start = fromHash();
+  if (start) cur = start;
+  render({ anim: true });
+})();
+</script>
+</body>
+</html>
