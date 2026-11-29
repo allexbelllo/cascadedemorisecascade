@@ -417,7 +417,7 @@ tr.go:hover{background:var(--amber-soft)}
         '</div>' +
         '<div class="actions pop" style="--i:2">' +
           '<button class="btn primary" type="button" data-act="buyprod" data-val="black">Buy this for home · $30.98</button>' +
-          '<button class="btn secondary" type="button" data-act="buyprod" data-val="black">Ask Cascade a question</button>' +
+          '<button class="btn secondary" type="button" data-act="askprod" data-val="black">Ask Cascade a question</button>' +
           '<button class="linkbtn" type="button" data-act="subprod" data-val="black">Subscribe and save 10%</button>' +
         '</div>' +
       '</div>' + COMPOSER, noteToast());
@@ -427,6 +427,10 @@ tr.go:hover{background:var(--amber-soft)}
     var P = PROD[ui.product] || PROD.black, n = ui.packs === 2 ? 2 : 1, subs = ui.plan === 'sub';
     var list = 22.99 * n, was = 32.99 * n, off = subs ? list * 0.10 : 0, goods = list - off;
     var del = goods >= 40 ? 0 : 7.99, total = goods + del, every = subs ? ' ' + FREQ[ui.freq] : '';
+    var conversation = tmp.askedWeekends
+      ? '<div class="msg me pop" style="--i:0"><span class="by">You</span>How many packs for two of us, weekends only?</div>' +
+        '<div class="msg bot pop" style="--i:1"><span class="by">Cascade</span>4 cans a weekend, so one 12-pack lasts 3 weekends. Two packs ship free.</div>'
+      : '';
     var overlay = tmp.paid ? sheet(subs ? 'Subscription started' : 'Order placed',
       '$' + money(total) + every + ' · prototype only, no payment taken.',
       '<button class="btn secondary" type="button" data-act="close" data-val="">Close</button>') : '';
@@ -436,8 +440,7 @@ tr.go:hover{background:var(--amber-soft)}
     return phone(
       appbar('Answers only from RISE’s approved facts') +
       '<div class="phone-body">' +
-        '<div class="msg me pop" style="--i:0"><span class="by">You</span>How many packs for two of us, weekends only?</div>' +
-        '<div class="msg bot pop" style="--i:1"><span class="by">Cascade</span>4 cans a weekend, so one 12-pack lasts 3 weekends. Two packs ship free.</div>' +
+        conversation +
         '<div class="card pop" style="--i:2">' +
           '<div class="cardh">Order summary</div>' +
           '<div class="seg slim" role="group" aria-label="One-time or subscribe" style="margin-bottom:6px">' +
@@ -523,7 +526,7 @@ tr.go:hover{background:var(--amber-soft)}
             '</div>' +
             '<div class="pair">' +
               '<button class="btn primary" type="button" data-act="buyprod" data-val="black">Buy · $30.98</button>' +
-              '<button class="btn secondary" type="button" data-act="buyprod" data-val="black">Ask a question</button>' +
+              '<button class="btn secondary" type="button" data-act="askprod" data-val="black">Ask a question</button>' +
             '</div>' +
           '</div>' +
           '<button class="linkbtn pop" style="--i:5;margin-top:auto" type="button" data-act="advance" data-val="">Not now · continue</button>'
@@ -897,6 +900,7 @@ tr.go:hover{background:var(--amber-soft)}
       case 'goflow':  go(+v, 0); return;
       case 'goto':    go(+v.split('-')[0], +v.split('-')[1]); return;
       case 'buyprod': ui.product = v; ui.plan = 'once'; go(0, 2); return;
+      case 'askprod': ui.product = v; ui.plan = 'once'; go(0, 2, { askedWeekends: true }); return;
       case 'subprod': ui.product = v; ui.plan = 'sub'; go(0, 2); return;
       case 'plan':    ui.plan = v; break;
       case 'freq':    ui.freq = v; break;
