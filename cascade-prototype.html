@@ -874,10 +874,10 @@ tr.go:hover{background:var(--amber-soft)}
       '<div class="meta"><div><b>Data captured</b>' + esc(s.data) + '</div><div><b>Success metric</b>' + esc(s.kpi) + '</div></div>';
   }
 
-  function go(f, s) {
+  function go(f, s, t) {
     clearTimeout(noteTimer);
     saveEdits();
-    tmp = {};
+    tmp = t || {};
     cur = { f: f, s: s };
     try { history.replaceState(null, '', '#' + (f + 1) + '-' + (s + 1)); } catch (e) { /* sandboxed preview: ignore */ }
     render({ anim: true });
